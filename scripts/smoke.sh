@@ -6,13 +6,13 @@ app="$1/Contents/MacOS/Overhead"; out="$2"; mkdir -p "$out"
 shots="$HOME/Library/Containers/com.asrayg.overhead/Data/tmp/shots"
 
 "$app" --render "$shots" & pid=$!
-for _ in $(seq 100); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+for _ in $(seq 130); do kill -0 $pid 2>/dev/null || break; sleep 1; done
 if kill -0 $pid 2>/dev/null; then
   echo "Rendering hung:"; sample $pid 2 -mayDie 2>/dev/null | head -80; kill -9 $pid; exit 1
 fi
 cp "$shots"/*.png "$out"/ || exit 1
 count=$(ls "$out"/*.png | wc -l); echo "Rendered $count screens"
-[ "$count" -ge 22 ] || exit 1
+[ "$count" -ge 26 ] || exit 1
 
 "$app" --demo-tour & pid=$!
 sleep 15

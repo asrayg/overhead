@@ -48,15 +48,66 @@ struct HTTPClient: Sendable {
     }
 }
 
+/// Spaces out requests to one host so that every part of the app together stays under its rate limit.
+actor RequestGate {
+    static let adsbFi = RequestGate(spacing: 1.1)      // published limit: 1 per second
+    private let spacing: TimeInterval
+    private var next = Date.distantPast
+    init(spacing: TimeInterval) { self.spacing = spacing }
+
+    func wait() async throws {
+        let slot = max(Date(), next)
+        next = slot.addingTimeInterval(spacing)
+        let delay = slot.timeIntervalSinceNow
+        if delay > 0 { try await Task.sleep(nanoseconds: UInt64(delay * 1e9)) }
+    }
+}
+
+/// A request budget over 24 hours, remembered across launches.
+actor DailyAllowance {
+    /// UserDefaults is documented as thread-safe but not annotated so.
+    struct Store: @unchecked Sendable { var defaults: UserDefaults; var key: String }
+
+    /// adsb.lol permits 500 a day without a key. Staying lower leaves headroom for other software on the network.
+    static let adsbLol = DailyAllowance(limit: 400, store: Store(defaults: .standard, key: "quota.adsb.lol"))
+
+    private let limit: Int
+    private let store: Store?
+    private var start: Date
+    private var used: Int
+
+    init(limit: Int, store: Store? = nil) {
+        self.limit = limit
+        self.store = store
+        let saved = store.flatMap { $0.defaults.array(forKey: $0.key) as? [Double] } ?? []
+        start = saved.count == 2 ? Date(timeIntervalSince1970: saved[0]) : .distantPast
+        used = saved.count == 2 ? Int(saved[1]) : 0
+    }
+
+    func take(_ now: Date = Date()) -> Bool {
+        if now.timeIntervalSince(start) >= 86_400 { start = now; used = 0 }
+        guard used < limit else { return false }
+        used += 1
+        save()
+        return true
+    }
+
+    /// For a request that never reached the server.
+    func refund() { used = max(0, used - 1); save() }
+
+    private func save() { store?.defaults.set([start.timeIntervalSince1970, Double(used)], forKey: store!.key) }
+}
+
 /// Community ADS-B networks. Both speak the same JSON; only the address differs.
 struct CommunityFeed: AircraftProvider {
     var name: String
     var url: @Sendable (_ lat: String, _ lon: String, _ nauticalMiles: Int) -> URL
     var http: HTTPClient = .live
+    var gate: RequestGate?
 
     /// Public limit 1 request/second. Personal, non-commercial use with attribution.
-    static func adsbFi(_ http: HTTPClient = .live) -> CommunityFeed {
-        CommunityFeed(name: "adsb.fi", url: { URL(string: "https://opendata.adsb.fi/api/v3/lat/\($0)/lon/\($1)/dist/\($2)")! }, http: http)
+    static func adsbFi(_ http: HTTPClient = .live, gate: RequestGate? = nil) -> CommunityFeed {
+        CommunityFeed(name: "adsb.fi", url: { URL(string: "https://opendata.adsb.fi/api/v3/lat/\($0)/lon/\($1)/dist/\($2)")! }, http: http, gate: gate)
     }
 
     /// Keyless limit 500 requests/day per IP. Data under ODbL 1.0.
@@ -69,50 +120,37 @@ struct CommunityFeed: AircraftProvider {
         // the extra nautical mile covers the rounding.
         let lat = String(format: "%.2f", c.latitude), lon = String(format: "%.2f", c.longitude)
         let nm = Int((metres / Units.metresPerNauticalMile).rounded(.up)) + 1
-        return try ADSBFeed.parse(try await http.get(url(lat, lon, nm)))
+        try await gate?.wait()
+        return try ADSBFeed.parse(try await http.get(url(lat, lon, min(nm, 250))))
     }
 }
 
 /// Tries each provider in order, resting any that fail and never exceeding a daily allowance.
 actor ProviderChain {
-    /// UserDefaults is documented as thread-safe but not annotated so.
-    struct QuotaStore: @unchecked Sendable { var defaults: UserDefaults }
-
     struct Link {
         var provider: AircraftProvider
-        var dailyLimit: Int?
+        var allowance: DailyAllowance?
         var failures = 0
         var restUntil = Date.distantPast
-        var windowStart = Date.distantPast
-        var used = 0
 
-        init(_ provider: AircraftProvider, dailyLimit: Int? = nil) {
+        init(_ provider: AircraftProvider, allowance: DailyAllowance? = nil) {
             self.provider = provider
-            self.dailyLimit = dailyLimit
+            self.allowance = allowance
         }
     }
 
     private var links: [Link]
-    private let quota: QuotaStore?
 
-    init(_ links: [Link], quota: QuotaStore? = nil) {
-        self.links = links
-        self.quota = quota
-        for i in self.links.indices {
-            guard let saved = quota?.defaults.array(forKey: "quota.\(links[i].provider.name)") as? [Double], saved.count == 2 else { continue }
-            self.links[i].windowStart = Date(timeIntervalSince1970: saved[0])
-            self.links[i].used = Int(saved[1])
-        }
-    }
+    init(_ links: [Link]) { self.links = links }
 
     static func standard() -> ProviderChain {
-        // The fallback stays below adsb.lol's 500/day so other software on the network keeps some headroom.
-        ProviderChain([Link(CommunityFeed.adsbFi()), Link(CommunityFeed.adsbLol(), dailyLimit: 400)], quota: QuotaStore(defaults: .standard))
+        ProviderChain([Link(CommunityFeed.adsbFi(gate: .adsbFi)), Link(CommunityFeed.adsbLol(), allowance: .adsbLol)])
     }
 
     func fetch(around c: Coordinate, radius: Double, now: Date = Date()) async throws -> SkyReport {
         var lastError: Error = FeedError.noProviderAvailable
-        for i in links.indices where links[i].restUntil <= now && consumeAllowance(i, now) {
+        for i in links.indices where links[i].restUntil <= now {
+            if let allowance = links[i].allowance, await !allowance.take(now) { continue }
             do {
                 let list = try await links[i].provider.aircraft(around: c, radius: radius)
                 links[i].failures = 0
@@ -121,26 +159,17 @@ actor ProviderChain {
                 throw CancellationError()
             } catch {
                 lastError = error
+                if error as? FeedError == .offline { await links[i].allowance?.refund() }
                 rest(i, after: error, now)
             }
         }
         throw lastError
     }
 
-    private func consumeAllowance(_ i: Int, _ now: Date) -> Bool {
-        guard let limit = links[i].dailyLimit else { return true }
-        if now.timeIntervalSince(links[i].windowStart) >= 86_400 { links[i].windowStart = now; links[i].used = 0 }
-        guard links[i].used < limit else { return false }
-        links[i].used += 1
-        quota?.defaults.set([links[i].windowStart.timeIntervalSince1970, Double(links[i].used)], forKey: "quota.\(links[i].provider.name)")
-        return true
-    }
-
     private func rest(_ i: Int, after error: Error, _ now: Date) {
         switch error {
         case FeedError.offline:
-            // Lost connectivity simply retries on the normal schedule.
-            if links[i].dailyLimit != nil { links[i].used = max(0, links[i].used - 1) }   // it never reached them
+            break       // lost connectivity simply retries on the normal schedule
         case FeedError.rateLimited(let retry):
             links[i].failures = links[i].failures + 1
             links[i].restUntil = now.addingTimeInterval(max(retry ?? 0, backoff(links[i].failures)))

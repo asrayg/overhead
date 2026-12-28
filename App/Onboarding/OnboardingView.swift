@@ -25,9 +25,16 @@ struct OnboardingView: View {
         .onAppear { withAnimation(.easeOut(duration: 2).delay(0.6)) { revealed = true } }
     }
 
+    /// The gift copy always greets Anvay. A copy from the App Store does so only on his Mac, since anyone might open it.
+    private static var greeting: String {
+        let fromStore = Bundle.main.appStoreReceiptURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        let isHis = NSFullUserName().localizedCaseInsensitiveContains("Anvay")
+        return fromStore && !isHis ? "There's a whole world flying above you." : "Anvay, there's a whole world flying above you."
+    }
+
     private var greeting: some View {
         VStack(spacing: 44) {
-            Text("Anvay, there's a whole world flying above you.")
+            Text(Self.greeting)
                 .font(.system(size: 46, weight: .light)).foregroundColor(theme.text).multilineTextAlignment(.center)
                 .lineSpacing(8).frame(maxWidth: 680)
             button("Look up") { advance() }

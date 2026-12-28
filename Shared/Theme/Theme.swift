@@ -30,6 +30,16 @@ struct Theme: Equatable {
         }
     }
 
+    static let alarm = Color(rgb: 0xFF6B5E)
+    static let caution = Color(rgb: 0xFFB52E)
+
+    /// One hue, dark to light with height, so altitude reads as a scale rather than as categories.
+    func altitudeColour(_ feet: Int?) -> Color {
+        let k = min(1, max(0, Double(feet ?? 0) / 40_000))
+        let hue: Double = id == .radar ? 0.40 : id == .departure ? 0.105 : 0.58
+        return Color(hue: hue, saturation: 0.85 - 0.70 * k, brightness: 0.58 + 0.42 * k)
+    }
+
     /// Names and headings.
     func label(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: design) }
     /// Every number is monospaced so readouts don't jitter.

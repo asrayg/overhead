@@ -17,6 +17,32 @@ struct Aircraft: Codable, Hashable, Identifiable, Sendable {
     /// When the position was actually measured, not when it was downloaded.
     var positionDate: Date
 
+    // Flight deck and airframe details. Many aircraft send only some of these, or none.
+    var squawk: String?
+    var emergency: String?
+    var geometricAltitude: Int?
+    var indicatedAirspeed: Double?
+    var trueAirspeed: Double?
+    var mach: Double?
+    var roll: Double?
+    var heading: Double?
+    var selectedAltitude: Int?
+    var selectedHeading: Double?
+    var altimeterSetting: Double?
+    var autopilotModes: [String]?
+    var windDirection: Double?
+    var windSpeed: Double?
+    var outsideTemperature: Double?
+    var flags: Int?
+    var year: String?
+    var owner: String?
+    var sourceType: String?
+    var signal: Double?
+
+    var isMilitary: Bool { (flags ?? 0) & 1 != 0 }
+    /// The aircraft uses a rotating privacy address, so its identity can change between flights.
+    var usesPrivacyAddress: Bool { (flags ?? 0) & 4 != 0 }
+
     /// Dead-reckoned position. Extrapolation is capped so a silent aircraft stops rather than drifts away.
     func position(at date: Date, limit: TimeInterval = 60) -> Coordinate {
         guard !onGround, let track, let knots = groundSpeedKnots, knots > 30 else { return coordinate }

@@ -29,7 +29,7 @@ final class ReferenceData: Sendable {
         }
     }
 
-    private static func rows(_ name: String, _ bundle: Bundle) -> [[String]] {
+    static func rows(_ name: String, _ bundle: Bundle) -> [[String]] {
         guard let url = bundle.url(forResource: name, withExtension: "tsv"),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         return text.split(separator: "\n").map {

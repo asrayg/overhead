@@ -159,7 +159,7 @@ final class ProviderChainTests: XCTestCase {
     }
 
     func testDailyAllowanceIsNeverExceeded() async throws {
-        let p = StubProvider(name: "p"), chain = ProviderChain([.init(p, dailyLimit: 3)]), t = Date()
+        let p = StubProvider(name: "p"), chain = ProviderChain([.init(p, allowance: DailyAllowance(limit: 3))]), t = Date()
         for _ in 0..<5 { _ = try? await chain.fetch(around: jfk, radius: 1, now: t) }
         let used = await p.calls.value
         XCTAssertEqual(used, 3)
@@ -206,6 +206,8 @@ final class PresentationTests: XCTestCase {
         XCTAssertEqual(metric.altitude(a).joined, "3,050 m")
         XCTAssertEqual(imperial.speed(a).joined, "345 mph")
         XCTAssertEqual(metric.speed(a).joined, "556 km/h")
+        let aviation = FlightFormatter(units: .aviation)
+        XCTAssertEqual(aviation.speed(a).joined, "300 kt"); XCTAssertEqual(aviation.distance(18_520).joined, "10.0 nm"); XCTAssertEqual(aviation.altitude(a).joined, "10,000 ft")
         XCTAssertEqual(imperial.heading(a).joined, "000° N")
         a.altitudeFeet = nil; a.groundSpeedKnots = nil; a.track = nil
         XCTAssertFalse(imperial.altitude(a).isAvailable || imperial.speed(a).isAvailable || imperial.heading(a).isAvailable)

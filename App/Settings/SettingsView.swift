@@ -4,6 +4,10 @@ struct SettingsView: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var location: LocationService
     @EnvironmentObject private var tracker: FlightTracker
+    @EnvironmentObject private var alerts: AlertCenter
+    @EnvironmentObject private var logbook: Logbook
+    @State private var watchText = ""
+    @State private var confirmsErase = false
 
     var body: some View {
         Form {
@@ -30,6 +34,21 @@ struct SettingsView: View {
                 Picker("Units", selection: $settings.current.units) { ForEach(UnitSystem.allCases) { Text($0.title).tag($0) } }
             }
             Section("Look") { ThemePicker().padding(.vertical, 4) }
+            Section("Alerts") {
+                Toggle("Emergencies", isOn: alert(\.alertEmergencies))
+                Toggle("Military aircraft", isOn: alert(\.alertMilitary))
+                Toggle("Rare types, like the A380 or 747", isOn: alert(\.alertRare))
+                Toggle("My watchlist", isOn: alert(\.alertWatched))
+                TextField("Add a registration, callsign or type", text: $watchText).onSubmit {
+                    let key = watchText.uppercased().filter { !$0.isWhitespace }
+                    if !key.isEmpty && !settings.current.watchlist.contains(key) { settings.current.watchlist.append(key) }
+                    watchText = ""
+                }
+                ForEach(settings.current.watchlist, id: \.self) { key in
+                    LabeledContent(key) { Button("Remove") { settings.current.watchlist.removeAll { $0 == key } } }
+                }
+                if alerts.isBlocked { Text("Notifications are off for Overhead in System Settings.").font(.caption).foregroundColor(.secondary) }
+            }
             Section("Live wallpaper") {
                 Toggle("Show on desktop", isOn: $settings.current.wallpaperEnabled)
                 Picker("Layout", selection: $settings.current.wallpaperLayout) { ForEach(WallpaperLayout.allCases) { Text($0.title).tag($0) } }
@@ -43,6 +62,14 @@ struct SettingsView: View {
                 Picker("Save power", selection: $settings.current.powerSaving) { ForEach(PowerSaving.allCases) { Text($0.title).tag($0) } }
                 Text("Slows animation and updates. Always on in Low Power Mode.").font(.caption).foregroundColor(.secondary)
             }
+            Section("Logbook") {
+                LabeledContent("\(logbook.entries.count) aircraft recorded on this Mac") {
+                    Button("Erase…") { confirmsErase = true }.disabled(logbook.entries.isEmpty)
+                }
+                .confirmationDialog("Erase the whole logbook?", isPresented: $confirmsErase) {
+                    Button("Erase logbook", role: .destructive) { logbook.erase() }
+                } message: { Text("Every recorded aircraft and visit will be deleted. This can't be undone.") }
+            }
             Section {
                 Toggle("Demonstration mode", isOn: $settings.current.demoMode)
                 Text("Shows invented sample aircraft instead of the real sky.").font(.caption).foregroundColor(.secondary)
@@ -51,7 +78,14 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 480, height: 680)
         .preferredColorScheme(.dark)
-        .onAppear { settings.refreshLaunchAtLogin() }
+        .onAppear { settings.refreshLaunchAtLogin(); alerts.refresh() }
+    }
+
+    private func alert(_ key: WritableKeyPath<AppSettings, Bool>) -> Binding<Bool> {
+        Binding(get: { settings.current[keyPath: key] }, set: { on in
+            settings.current[keyPath: key] = on
+            if on { alerts.requestPermission() }
+        })
     }
 
     @State private var choosing = false
@@ -86,6 +120,8 @@ struct AboutView: View {
                 credit("Live positions", "adsb.fi", "https://adsb.fi")
                 credit("Fallback positions, ODbL 1.0", "adsb.lol", "https://www.adsb.lol")
                 credit("Routes and airlines, CC0", "VRS standing data", "https://github.com/vradarserver/standing-data")
+                credit("Airport weather", "Aviation Weather Center", "https://aviationweather.gov")
+                credit("Aircraft photos", "airport-data.com", "https://airport-data.com")
                 credit("Airports, public domain", "OurAirports", "https://ourairports.com/data/")
             }
             Text("Built from volunteer receivers. Not for navigation.").font(theme.label(11)).foregroundColor(theme.secondary).padding(.top, 18)

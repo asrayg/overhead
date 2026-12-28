@@ -7,9 +7,15 @@ enum TrackingRadius: Int, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 enum UnitSystem: String, Codable, CaseIterable, Identifiable, Sendable {
-    case imperial, metric
+    case imperial, metric, aviation
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .imperial: return "Miles, mph, feet"
+        case .metric: return "Kilometres, km/h, metres"
+        case .aviation: return "Nautical miles, knots, feet"
+        }
+    }
 }
 
 enum ThemeID: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -76,6 +82,13 @@ struct AppSettings: Codable, Equatable, Sendable {
     var showInMenuBar = true
     var powerSaving = PowerSaving.automatic
     var demoMode = false
+    var colourByAltitude = false
+    var alertEmergencies = false
+    var alertMilitary = false
+    var alertRare = false
+    var alertWatched = false
+    /// Hex addresses, registrations, callsigns or type codes, uppercase.
+    var watchlist: [String] = []
 
     init() {}
 
@@ -98,5 +111,11 @@ struct AppSettings: Codable, Equatable, Sendable {
         showInMenuBar = read(.showInMenuBar, d.showInMenuBar)
         powerSaving = read(.powerSaving, d.powerSaving)
         demoMode = read(.demoMode, d.demoMode)
+        colourByAltitude = read(.colourByAltitude, d.colourByAltitude)
+        alertEmergencies = read(.alertEmergencies, d.alertEmergencies)
+        alertMilitary = read(.alertMilitary, d.alertMilitary)
+        alertRare = read(.alertRare, d.alertRare)
+        alertWatched = read(.alertWatched, d.alertWatched)
+        watchlist = read(.watchlist, d.watchlist)
     }
 }

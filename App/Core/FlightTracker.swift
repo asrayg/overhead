@@ -24,8 +24,8 @@ final class FlightTracker: ObservableObject {
     let location: LocationService
     let power: PowerMonitor
     private let chain: ProviderChain
-    private let routeService: RouteService
-    private var demo: DemoSky?
+    let routeService: RouteService
+    private(set) var demo: DemoSky?
     private var pollTask: Task<Void, Never>?
     private var rotateTask: Task<Void, Never>?
     private var routeTask: Task<Void, Never>?

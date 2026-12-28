@@ -46,7 +46,7 @@ actor BaseMapRenderer {
               let source = snapshot.image.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let tinted = tint(source, theme) else { return nil }
         cache.append((key, tinted))
-        if cache.count > 4 { cache.removeFirst() }
+        if cache.count > 8 { cache.removeFirst() }
         return tinted
     }
 
@@ -81,21 +81,25 @@ struct BaseMapView: View {
     var projection: MapProjection
     var theme: Theme
     @State private var image: CGImage?
+    @State private var covers = MKMapRect.null
 
     var body: some View {
         ZStack {
             theme.background
             if let image {
-                Image(decorative: image, scale: 1).resizable().interpolation(.high).transition(.opacity)
+                let f = projection.frame(for: covers)
+                Image(decorative: image, scale: 1).resizable().interpolation(.high)
+                    .frame(width: max(1, f.width), height: max(1, f.height)).position(x: f.midX, y: f.midY)
             }
         }
+        .frame(width: projection.size.width, height: projection.size.height).clipped()
         .task(id: BaseMapRenderer.Request(projection, theme: theme.id)) {
             // Resizing a window produces a burst of sizes; only render the one it settles on.
             if image != nil { try? await Task.sleep(nanoseconds: 250_000_000) }
             // Offline at first launch: keep trying quietly, the instruments work without it.
             while !Task.isCancelled {
                 if let new = await BaseMapRenderer.shared.image(for: projection, theme: theme) {
-                    if !Task.isCancelled { withAnimation(.easeInOut(duration: 0.8)) { image = new } }
+                    if !Task.isCancelled { image = new; covers = projection.mapRect }
                     return
                 }
                 try? await Task.sleep(nanoseconds: 60_000_000_000)

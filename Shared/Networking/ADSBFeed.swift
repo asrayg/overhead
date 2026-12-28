@@ -36,7 +36,11 @@ enum ADSBFeed {
         var flight, r, t, desc, category: String?
         var lat, lon: Double?
         var alt_baro: Altitude?
-        var alt_geom, gs, track, true_heading, baro_rate, geom_rate, seen_pos: Double?
+        var alt_geom, gs, track, true_heading, mag_heading, baro_rate, geom_rate, seen_pos: Double?
+        var squawk, emergency, year, ownOp, type: String?
+        var ias, tas, mach, roll, nav_altitude_mcp, nav_heading, nav_qnh, wd, ws, oat, rssi: Double?
+        var nav_modes: [String]?
+        var dbFlags: Int?
 
         func aircraft(receivedAt now: Date) -> Aircraft? {
             guard let lat, let lon else { return nil }
@@ -48,12 +52,22 @@ enum ADSBFeed {
             case .ground: ground = true
             case nil: altitude = alt_geom.map { Int($0) }
             }
-            return Aircraft(
+            var a = Aircraft(
                 id: hex.lowercased(), callsign: flight.clean, registration: r.clean, typeCode: t.clean,
                 typeDescription: desc.clean, category: category.clean, coordinate: c,
                 altitudeFeet: altitude, onGround: ground, groundSpeedKnots: gs,
                 track: track ?? true_heading, verticalRate: (baro_rate ?? geom_rate).map { Int($0) },
                 positionDate: now.addingTimeInterval(-(seen_pos ?? 0)))
+            a.squawk = squawk.clean
+            a.emergency = emergency.clean == "none" ? nil : emergency.clean
+            a.geometricAltitude = alt_geom.map { Int($0) }
+            a.indicatedAirspeed = ias; a.trueAirspeed = tas; a.mach = mach; a.roll = roll
+            a.heading = true_heading ?? mag_heading
+            a.selectedAltitude = nav_altitude_mcp.map { Int($0) }; a.selectedHeading = nav_heading; a.altimeterSetting = nav_qnh
+            a.autopilotModes = nav_modes?.isEmpty == false ? nav_modes : nil
+            a.windDirection = wd; a.windSpeed = ws; a.outsideTemperature = oat
+            a.flags = dbFlags; a.year = year.clean; a.owner = ownOp.clean; a.sourceType = type.clean; a.signal = rssi
+            return a
         }
     }
 }

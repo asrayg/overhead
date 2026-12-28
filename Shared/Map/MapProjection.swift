@@ -30,6 +30,31 @@ struct MapProjection: Equatable {
         return CGPoint(x: focus.x + dx * scale, y: focus.y + (p.y - o.y) * scale)
     }
 
+    func coordinate(at p: CGPoint) -> Coordinate {
+        let o = MKMapPoint(center.clLocation)
+        let c = MKMapPoint(x: o.x + Double(p.x - focus.x) / scale, y: o.y + Double(p.y - focus.y) / scale).coordinate
+        let lon = (c.longitude + 540).truncatingRemainder(dividingBy: 360) - 180
+        return Coordinate(latitude: min(84, max(-84, c.latitude)), longitude: lon)
+    }
+
+    /// Where an image covering `rect` belongs in this view; lets an old image track the map until a sharper one arrives.
+    func frame(for rect: MKMapRect) -> CGRect {
+        let o = MKMapPoint(center.clLocation)
+        return CGRect(x: focus.x + (rect.minX - o.x) * scale, y: focus.y + (rect.minY - o.y) * scale,
+                      width: rect.width * scale, height: rect.height * scale)
+    }
+
+    func moved(by d: CGSize) -> Coordinate { coordinate(at: CGPoint(x: focus.x - d.width, y: focus.y - d.height)) }
+
+    /// The centre that keeps whatever is under `anchor` in place at a new scale.
+    func center(zoomingTo radius: Double, around anchor: CGPoint) -> Coordinate {
+        let held = coordinate(at: anchor)
+        var next = self
+        next.radiusMetres = radius
+        let p = next.point(held)
+        return next.coordinate(at: CGPoint(x: focus.x + p.x - anchor.x, y: focus.y + p.y - anchor.y))
+    }
+
     var mapRect: MKMapRect {
         let o = MKMapPoint(center.clLocation)
         return MKMapRect(x: o.x - Double(focus.x) / scale, y: o.y - Double(focus.y) / scale,

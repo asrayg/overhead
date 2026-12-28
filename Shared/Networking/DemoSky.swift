@@ -63,10 +63,44 @@ struct DemoSky: Sendable {
             let cycle = (date.timeIntervalSinceReferenceDate / period + t.phase).truncatingRemainder(dividingBy: 1)
             let closest = center.moved(bearing: heading + 90, metres: t.offset * radius)
             let position = closest.moved(bearing: heading, metres: (cycle - 0.5) * period * speed)
-            return Aircraft(id: id, callsign: t.callsign, registration: t.registration, typeCode: t.type, category: t.category,
+            var a = Aircraft(id: id, callsign: t.callsign, registration: t.registration, typeCode: t.type, category: t.category,
                             coordinate: position, altitudeFeet: Int(t.altitude), groundSpeedKnots: t.knots, track: heading,
                             verticalRate: t.climb, positionDate: date)
+            let isJet = t.category == "A5" || t.category == "A3"
+            a.squawk = isJet ? "4271" : "1200"
+            a.heading = heading + 2
+            a.year = "2021"
+            a.sourceType = "adsb_icao"
+            if isJet {
+                a.mach = t.knots / 585
+                a.trueAirspeed = t.knots + 12
+                a.indicatedAirspeed = t.altitude > 20_000 ? 268 : 250
+                a.selectedAltitude = t.climb == 0 ? Int(t.altitude) : t.climb > 0 ? 34_000 : 4_000
+                a.selectedHeading = heading
+                a.altimeterSetting = 1013.2
+                a.autopilotModes = ["autopilot", "vnav", "lnav", "tcas"]
+                a.windDirection = 285; a.windSpeed = 64; a.outsideTemperature = 15 - t.altitude / 1000 * 1.98
+                a.geometricAltitude = Int(t.altitude) + 350
+            }
+            return a
         }
+    }
+
+    /// A plausible history for the sample flight, so its charts have something to show.
+    func trace(for a: Aircraft, now: Date = Date()) -> FlightTrace? {
+        guard let route = legs[a.id], let top = a.altitudeFeet, let knots = a.groundSpeedKnots else { return nil }
+        let start = route.origin.coordinate, flown = start.distance(to: a.coordinate), bearing = start.bearing(to: a.coordinate)
+        let seconds = flown / (knots * Units.metresPerSecondPerKnot)
+        let climbed = Double((a.verticalRate ?? 0) < 0 ? 33_000 : top)
+        let points = (0...120).map { i -> TracePoint in
+            let k = Double(i) / 120, t = k * seconds
+            var altitude = min(climbed, t / 60 * 1900)
+            if (a.verticalRate ?? 0) < 0 { altitude = min(altitude, Double(top) + (seconds - t) / 60 * 1200) }
+            if i == 120 { altitude = Double(top) }
+            return TracePoint(date: now.addingTimeInterval(t - seconds), coordinate: start.moved(bearing: bearing, metres: flown * k),
+                              altitudeFeet: Int(altitude), onGround: i == 0, groundSpeedKnots: i == 0 ? 140 : min(knots, 160 + altitude / 60))
+        }
+        return FlightTrace(points: points, departure: route.origin, departureTime: points.first?.date)
     }
 
     func route(for a: Aircraft) -> FlightRoute? { legs[a.id] }

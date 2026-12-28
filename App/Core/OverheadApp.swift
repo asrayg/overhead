@@ -9,11 +9,18 @@ final class AppModel: ObservableObject {
     let power = PowerMonitor()
     let tracker: FlightTracker
     let wallpaper: WallpaperController
+    let explorer: Explorer
+    let logbook = Logbook()
+    let alerts: AlertCenter
+    /// Bumped to ask whichever scene is alive to open the main window.
+    @Published var openRequests = 0
     private var bag: Set<AnyCancellable> = []
 
     private init() {
         tracker = FlightTracker(settings: settings, location: location, power: power)
         wallpaper = WallpaperController(settings: settings, tracker: tracker, power: power)
+        explorer = Explorer(tracker: tracker)
+        alerts = AlertCenter(settings: settings)
     }
 
     func start() {
@@ -25,6 +32,13 @@ final class AppModel: ObservableObject {
         }
         #endif
         tracker.start()
+        alerts.start()
+        alerts.open = { [weak self] hex in self?.show(hex) }
+        tracker.$aircraft.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] sky in
+            guard let self, !self.settings.current.demoMode, let home = self.tracker.center, !sky.isEmpty else { return }
+            self.logbook.record(sky, from: home)
+            self.alerts.consider(sky, from: home)
+        }.store(in: &bag)
         wallpaper.start()
         // Core Location runs only while its answer is actually being used.
         settings.$current.map { $0.onboarded && $0.manualPlace == nil && !$0.demoMode }.removeDuplicates()
@@ -33,6 +47,18 @@ final class AppModel: ObservableObject {
                 if wanted { location.start() } else if settings.current.onboarded { location.stop() }
             }
             .store(in: &bag)
+    }
+
+    /// Opens the main window on one aircraft, from a notification or the menu bar.
+    func show(_ hex: String?) {
+        NSApp.setActivationPolicy(.regular)
+        openRequests += 1
+        NSApp.activate(ignoringOtherApps: true)
+        guard let hex else { return }
+        explorer.showsLogbook = false
+        if let a = tracker.aircraft.first(where: { $0.id == hex }) { explorer.select(a) } else {
+            Task { if let a = try? await explorer.details.find(.hex(hex)).first { explorer.select(a, bringIntoView: true) } }
+        }
     }
 }
 
@@ -59,6 +85,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
     }
 
+    func applicationWillTerminate(_ notification: Notification) { AppModel.shared.logbook.save() }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
@@ -79,14 +107,14 @@ struct OverheadApp: App {
     var body: some Scene {
         Window("Overhead", id: WindowID.main) {
             RootView().environmentObject(model.settings).environmentObject(model.tracker).environmentObject(model.location)
-                .environmentObject(model.power)
+                .environmentObject(model.power).environmentObject(model.explorer).environmentObject(model.logbook).environmentObject(model.alerts)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1180, height: 760)
         .commands { OverheadCommands() }
 
         Window("Overhead Settings", id: WindowID.settings) {
-            SettingsView().environmentObject(model.settings).environmentObject(model.tracker).environmentObject(model.location)
+            SettingsView().environmentObject(model.logbook).environmentObject(model.alerts).environmentObject(model.settings).environmentObject(model.tracker).environmentObject(model.location)
         }
         .windowResizability(.contentSize)
 
@@ -98,7 +126,7 @@ struct OverheadApp: App {
             MenuBarPanel().environmentObject(model.settings).environmentObject(model.tracker).environmentObject(model.location)
                 .environmentObject(model.power)
         } label: {
-            MenuBarLabel(tracker: model.tracker, settings: model.settings)
+            MenuBarLabel(model: model, tracker: model.tracker, settings: model.settings)
         }
         .menuBarExtraStyle(.window)
     }

@@ -9,6 +9,9 @@ private struct PreviewStage<Content: View>: View {
     @StateObject private var location: LocationService
     @StateObject private var power: PowerMonitor
     @StateObject private var visibility = WallpaperVisibility()
+    @StateObject private var explorer: Explorer
+    @StateObject private var logbook = Logbook(url: nil)
+    @StateObject private var alerts: AlertCenter
     private let content: Content
 
     init(_ theme: ThemeID, @ViewBuilder content: () -> Content) {
@@ -21,13 +24,16 @@ private struct PreviewStage<Content: View>: View {
         _settings = StateObject(wrappedValue: store)
         _location = StateObject(wrappedValue: location)
         _power = StateObject(wrappedValue: power)
-        _tracker = StateObject(wrappedValue: FlightTracker(settings: store, location: location, power: power))
+        let tracker = FlightTracker(settings: store, location: location, power: power)
+        _tracker = StateObject(wrappedValue: tracker)
+        _explorer = StateObject(wrappedValue: Explorer(tracker: tracker))
+        _alerts = StateObject(wrappedValue: AlertCenter(settings: store))
         self.content = content()
     }
 
     var body: some View {
         content.environmentObject(settings).environmentObject(tracker).environmentObject(location).environmentObject(power)
-            .environmentObject(visibility).onAppear { tracker.start() }
+            .environmentObject(visibility).environmentObject(explorer).environmentObject(logbook).environmentObject(alerts).onAppear { tracker.start() }
     }
 }
 
