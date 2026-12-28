@@ -144,18 +144,20 @@ final class Explorer: ObservableObject {
             while !Task.isCancelled {
                 guard let self, self.selectedID != nil || self.viewIsAway else { return }
                 if !self.tracker.power.isAsleep { await self.pollBeyond() }
-                try? await Task.sleep(nanoseconds: 12_000_000_000)
+                let wait = Edition.isOpenData ? await DailyAllowance.adsbLol.pace(watching: true) : 12
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1e9))
             }
         }
     }
 
-    private static let farFeed = CommunityFeed.adsbFi(gate: .adsbFi)
+    /// Shares the rate limits and daily budget of the local sky.
+    private static let farChain = ProviderChain.standard()
 
     private func pollBeyond() async {
         if viewIsAway, let camera {
             // Providers answer up to 250 nautical miles; wider views show the busiest part around the centre.
             let radius = min(camera.radius * 1.4, 250 * Units.metresPerNauticalMile)
-            if let list = try? await Self.farFeed.aircraft(around: camera.center, radius: radius), !Task.isCancelled {
+            if let list = try? await Self.farChain.fetch(around: camera.center, radius: radius).aircraft, !Task.isCancelled {
                 explored = list.filter { !$0.onGround || camera.radius < 15_000 }
                     .sorted { $0.distance(from: camera.center) < $1.distance(from: camera.center) }.prefix(500).map { $0 }
             }

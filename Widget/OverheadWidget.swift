@@ -43,8 +43,13 @@ struct SkyProvider: TimelineProvider {
 
     /// If the app hasn't written recently (it may not be running), look at the sky directly.
     private func refreshed(_ saved: SkySnapshot?) async -> SkySnapshot? {
-        guard var sky = saved, !sky.isDemo, Date().timeIntervalSince(sky.date) > 120 else { return saved }
+        guard var sky = saved, !sky.isDemo, Date().timeIntervalSince(sky.date) > (Edition.isOpenData ? 840 : 120) else { return saved }
+        #if OPEN_DATA
+        let feed = CommunityFeed.adsbLol()
+        guard await DailyAllowance.widget.take() else { return saved }
+        #else
         let feed = CommunityFeed.adsbFi()
+        #endif
         guard let all = try? await feed.aircraft(around: sky.center, radius: sky.radius.metres) else { return saved }
         sky.aircraft = Array(AircraftSelector.ranked(all, around: sky.center, radius: sky.radius.metres).prefix(20))
         sky.featuredID = sky.aircraft.first?.id

@@ -81,6 +81,8 @@ scripts/build.sh && NOTARY_PROFILE=overhead scripts/package.sh
 
 adsb.lol is second because its keyless allowance would run out in under three hours at this refresh rate. Positions refresh every 18 seconds, or every 30 when saving power.
 
+**The App Store copy uses only adsb.lol.** adsb.fi's terms are for personal use, and airport-data.com doesn't say that apps may embed its photos, so `scripts/appstore.sh` builds with `OVERHEAD_FLAGS=OPEN_DATA`, which leaves both out and links to photos instead. To stay within 500 requests a day it refreshes every 30 seconds while you use it and every 5 to 11 minutes in the background.
+
 **Routes are checked before they're shown.** ADS-B doesn't broadcast origin or destination, and callsign databases are sometimes wrong. A route appears only if the aircraft is near the path between the two airports and heading the right way. Otherwise the app says the route isn't available. Progress is calculated from the same verified route.
 
 **Owners.** Registered owners are shown only when they are organisations, never private people.

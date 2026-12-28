@@ -166,7 +166,8 @@ struct Attribution: View {
     var theme: Theme
     var body: some View {
         if let s = tracker.source, !tracker.isDemo, let url = URL(string: s == "adsb.lol" ? "https://www.adsb.lol" : "https://adsb.fi") {
-            Link("Flight data: \(s)", destination: url).font(theme.label(10)).foregroundColor(theme.secondary)
+            let when = Edition.isOpenData ? tracker.lastUpdate.map { ", updated " + $0.formatted(date: .omitted, time: .shortened) } ?? "" : ""
+            Link("Flight data: \(s)\(when)", destination: url).font(theme.label(10)).foregroundColor(theme.secondary)
         }
     }
 }

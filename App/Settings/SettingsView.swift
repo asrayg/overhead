@@ -117,11 +117,11 @@ struct AboutView: View {
             .padding(.top, 8)
             Hairline(theme: theme).padding(.vertical, 22)
             VStack(alignment: .leading, spacing: 7) {
-                credit("Live positions", "adsb.fi", "https://adsb.fi")
-                credit("Fallback positions, ODbL 1.0", "adsb.lol", "https://www.adsb.lol")
+                if !Edition.isOpenData { credit("Live positions", "adsb.fi", "https://adsb.fi") }
+                credit(Edition.isOpenData ? "Live positions, ODbL 1.0" : "Fallback positions, ODbL 1.0", "adsb.lol", "https://www.adsb.lol")
                 credit("Routes and airlines, CC0", "VRS standing data", "https://github.com/vradarserver/standing-data")
                 credit("Airport weather", "Aviation Weather Center", "https://aviationweather.gov")
-                credit("Aircraft photos", "airport-data.com", "https://airport-data.com")
+                if !Edition.isOpenData { credit("Aircraft photos", "airport-data.com", "https://airport-data.com") }
                 credit("Airports, public domain", "OurAirports", "https://ourairports.com/data/")
             }
             Text("Built from volunteer receivers. Not for navigation.").font(theme.label(11)).foregroundColor(theme.secondary).padding(.top, 18)

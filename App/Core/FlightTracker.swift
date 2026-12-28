@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import WidgetKit
@@ -37,7 +38,7 @@ final class FlightTracker: ObservableObject {
     private var widgetSignature = ""
 
     /// Data older than this is not "live" and is cleared rather than left looking current.
-    static let expiry: TimeInterval = 5 * 60
+    static let expiry: TimeInterval = Edition.isOpenData ? 11 * 60 : 5 * 60
 
     init(settings: SettingsStore, location: LocationService, power: PowerMonitor,
          chain: ProviderChain = .standard(), routeService: RouteService = RouteService()) {
@@ -54,6 +55,13 @@ final class FlightTracker: ObservableObject {
         inputs.combineLatest(location.$place.removeDuplicates(), power.$isAsleep.removeDuplicates())
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.restart() }.store(in: &bag)
+        if Edition.isOpenData {
+            // Background updates are minutes apart, so catch up when someone comes to look.
+            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification).sink { [weak self] _ in
+                guard let self, let last = self.lastUpdate, Date().timeIntervalSince(last) > 30 else { return }
+                self.restart()
+            }.store(in: &bag)
+        }
         settings.$current.map(\.switchInterval).removeDuplicates().receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.restartRotation() }.store(in: &bag)
         settings.$current.map { "\($0.theme)\($0.units)" }.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
@@ -74,7 +82,7 @@ final class FlightTracker: ObservableObject {
     }
 
     func displayPosition(_ a: Aircraft, _ date: Date) -> Coordinate {
-        let target = a.position(at: date)
+        let target = a.position(at: date, limit: Edition.isOpenData ? 120 : 60)
         guard let g = glides[a.id] else { return target }
         let t = date.timeIntervalSince(g.start) / 2.5
         guard t < 1 else { return target }
@@ -101,14 +109,15 @@ final class FlightTracker: ObservableObject {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
-                guard let wait = self?.pollInterval else { return }
+                guard let wait = await self?.nextWait() else { return }
                 try? await Task.sleep(nanoseconds: UInt64(wait * 1e9))
             }
         }
     }
 
-    private var pollInterval: TimeInterval {
+    private func nextWait() async -> TimeInterval {
         if demo != nil { return 10 }
+        if Edition.isOpenData { return await DailyAllowance.adsbLol.pace(watching: NSApp?.isActive ?? false) }
         return power.shouldSave(settings.current.powerSaving) ? 30 : 18
     }
 

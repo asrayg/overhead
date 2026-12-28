@@ -166,11 +166,27 @@ final class ProviderChainTests: XCTestCase {
         _ = try await chain.fetch(around: jfk, radius: 1, now: t.addingTimeInterval(86_401))
     }
 
+    func testBudgetLastsTheDay() async {
+        // Watching for three hours, then left running: an update at least every eleven minutes, never over budget.
+        let budget = DailyAllowance(limit: 400), day = Date(timeIntervalSince1970: 20_000 * 86_400)
+        var t = 0.0, longest = 0.0
+        while t < 86_400 {
+            let now = day.addingTimeInterval(t)
+            let granted = await budget.take(now)
+            XCTAssertTrue(granted, "ran out at \(t)")
+            let wait = await budget.pace(watching: t < 3 * 3600, now: now)
+            XCTAssertGreaterThanOrEqual(wait, 30)
+            longest = max(longest, wait); t += wait
+        }
+        XCTAssertLessThanOrEqual(longest, 660)
+    }
+
     func testOfflineIsReported() async {
         let chain = ProviderChain([.init(StubProvider(name: "p", error: .offline))])
         do { _ = try await chain.fetch(around: jfk, radius: 1); XCTFail("expected an error") } catch { XCTAssertEqual(error as? FeedError, .offline) }
     }
 
+    #if !OPEN_DATA
     func testRequestRoundsLocationAndConvertsUnits() async throws {
         let seen = URLBox()
         let http = HTTPClient { r in
@@ -181,6 +197,7 @@ final class ProviderChainTests: XCTestCase {
         let url = await seen.url
         XCTAssertEqual(url?.path, "/api/v3/lat/40.64/lon/-73.78/dist/23")
     }
+    #endif
 }
 
 private actor URLBox { var url: URL?; func set(_ u: URL) { url = u } }

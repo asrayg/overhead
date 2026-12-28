@@ -115,7 +115,7 @@ actor DetailService {
     private static func isHex(_ s: String) -> Bool { s.range(of: "^[0-9a-f]{6}$", options: .regularExpression) != nil }
 
     func photo(hex: String) async -> AircraftPhoto? {
-        guard Self.isHex(hex) else { return nil }
+        guard !Edition.isOpenData, Self.isHex(hex) else { return nil }
         if let hit = photos[hex] { return hit }
         guard let d = try? await http.get(URL(string: "https://airport-data.com/api/ac_thumb.json?m=\(hex.uppercased())&n=1")!) else { return nil }
         let p = AircraftPhoto.parse(d)
@@ -155,11 +155,19 @@ actor DetailService {
         }
     }
 
-    /// Worldwide search on adsb.fi. Only aircraft with a known position come back.
+    #if OPEN_DATA
+    private static let search = "https://api.adsb.lol/v2/"
+    #else
+    private static let search = "https://opendata.adsb.fi/api/v2/"
+    #endif
+
+    /// Worldwide search. Only aircraft with a known position come back.
     func find(_ q: Query) async throws -> [Aircraft] {
         guard let path = q.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-              let url = URL(string: "https://opendata.adsb.fi/api/v2/\(path)") else { return [] }
-        try await gate?.wait()
+              let url = URL(string: Self.search + path) else { return [] }
+        if Edition.isOpenData {
+            if let allowance, await !allowance.take() { throw FeedError.noProviderAvailable }
+        } else { try await gate?.wait() }
         do { return try ADSBFeed.parse(try await http.get(url)) } catch FeedError.server(404) { return [] }
     }
 

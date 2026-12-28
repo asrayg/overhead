@@ -1,5 +1,15 @@
 import Foundation
 
+/// The App Store copy is public, so it uses only sources whose terms cover that: adsb.lol for flights (ODbL 1.0) and
+/// no embedded photos. Built with OVERHEAD_FLAGS=OPEN_DATA. Other copies are for personal use and add adsb.fi.
+enum Edition {
+    #if OPEN_DATA
+    static let isOpenData = true
+    #else
+    static let isOpenData = false
+    #endif
+}
+
 enum FeedError: Error, Equatable {
     case offline
     case rateLimited(retryAfter: TimeInterval?)
@@ -71,6 +81,9 @@ actor DailyAllowance {
     /// adsb.lol permits 500 a day without a key. Staying lower leaves headroom for other software on the network.
     static let adsbLol = DailyAllowance(limit: 400, store: Store(defaults: .standard, key: "quota.adsb.lol"))
 
+    /// The widget runs on its own, so it has its own small share.
+    static let widget = DailyAllowance(limit: 60, store: Store(defaults: .standard, key: "quota.adsb.lol"))
+
     private let limit: Int
     private let store: Store?
     private var start: Date
@@ -85,11 +98,27 @@ actor DailyAllowance {
     }
 
     func take(_ now: Date = Date()) -> Bool {
-        if now.timeIntervalSince(start) >= 86_400 { start = now; used = 0 }
+        roll(to: now)
         guard used < limit else { return false }
         used += 1
         save()
         return true
+    }
+
+    /// How long to wait before the next routine request so the budget lasts all day. While someone is looking
+    /// it spends faster, but always keeps enough back for an update every ten minutes.
+    func pace(watching: Bool, now: Date = Date()) -> TimeInterval {
+        roll(to: now)
+        let left = start.addingTimeInterval(86_400).timeIntervalSince(now), requests = Double(limit - used)
+        guard requests > 0 else { return min(max(left, 60), 1800) }
+        if watching, requests > left / 600 { return 30 }
+        return max(300, left / requests)
+    }
+
+    /// adsb.lol counts in fixed 24-hour buckets aligned to the Unix epoch.
+    private func roll(to now: Date) {
+        let day = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 86_400).rounded(.down) * 86_400)
+        if day != start { start = day; used = 0 }
     }
 
     /// For a request that never reached the server.
@@ -105,10 +134,12 @@ struct CommunityFeed: AircraftProvider {
     var http: HTTPClient = .live
     var gate: RequestGate?
 
+    #if !OPEN_DATA
     /// Public limit 1 request/second. Personal, non-commercial use with attribution.
     static func adsbFi(_ http: HTTPClient = .live, gate: RequestGate? = nil) -> CommunityFeed {
         CommunityFeed(name: "adsb.fi", url: { URL(string: "https://opendata.adsb.fi/api/v3/lat/\($0)/lon/\($1)/dist/\($2)")! }, http: http, gate: gate)
     }
+    #endif
 
     /// Keyless limit 500 requests/day per IP. Data under ODbL 1.0.
     static func adsbLol(_ http: HTTPClient = .live) -> CommunityFeed {
@@ -144,7 +175,11 @@ actor ProviderChain {
     init(_ links: [Link]) { self.links = links }
 
     static func standard() -> ProviderChain {
+        #if OPEN_DATA
+        ProviderChain([Link(CommunityFeed.adsbLol(), allowance: .adsbLol)])
+        #else
         ProviderChain([Link(CommunityFeed.adsbFi(gate: .adsbFi)), Link(CommunityFeed.adsbLol(), allowance: .adsbLol)])
+        #endif
     }
 
     func fetch(around c: Coordinate, radius: Double, now: Date = Date()) async throws -> SkyReport {

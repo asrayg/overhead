@@ -166,7 +166,14 @@ struct FlightDetailView: View {
     @ViewBuilder private func links(_ a: Aircraft, _ theme: Theme) -> some View {
         if !a.id.hasPrefix("demo-") {
             HStack(spacing: 18) {
-                Link("Open on adsb.fi", destination: URL(string: "https://globe.adsb.fi/?icao=\(a.id.filter { $0.isHexDigit })")!)
+                if Edition.isOpenData {
+                    Link("Open on adsb.lol", destination: URL(string: "https://adsb.lol/?icao=\(a.id.filter { $0.isHexDigit })")!)
+                } else {
+                    Link("Open on adsb.fi", destination: URL(string: "https://globe.adsb.fi/?icao=\(a.id.filter { $0.isHexDigit })")!)
+                }
+                if Edition.isOpenData, let r = a.registration, r.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) {
+                    Link("Photos", destination: URL(string: "https://airport-data.com/aircraft/\(r).html")!)
+                }
                 if let c = a.callsign, c.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) {
                     Link("FlightAware", destination: URL(string: "https://www.flightaware.com/live/flight/\(c)")!)
                 }

@@ -16,7 +16,7 @@ command -v xcodegen >/dev/null && xcodegen generate --quiet
 group="${APP_GROUP:-group.com.asrayg.overhead}"
 xcodebuild archive -project Overhead.xcodeproj -scheme Overhead -configuration Release -destination 'generic/platform=macOS' \
   -derivedDataPath build/appstore -archivePath build/Overhead.xcarchive -jobs "${JOBS:-4}" -quiet COMPILER_INDEX_STORE_ENABLE=NO \
-  CURRENT_PROJECT_VERSION="$build" OVERHEAD_APP_GROUP="$group" CODE_SIGNING_ALLOWED=NO
+  CURRENT_PROJECT_VERSION="$build" OVERHEAD_FLAGS=OPEN_DATA OVERHEAD_APP_GROUP="$group" CODE_SIGNING_ALLOWED=NO
 # Xcode refuses to ad hoc sign with a registered group, so record the entitlements here; the export below signs for real.
 app=build/Overhead.xcarchive/Products/Applications/Overhead.app
 ent=$(mktemp -d)
