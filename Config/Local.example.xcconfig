@@ -1,0 +1,7 @@
+// Copy to Config/Local.xcconfig and replace ABCDE12345 with your Apple team ID.
+// A team-prefixed App Group needs no portal registration and avoids macOS 15's
+// "access data from other apps" prompt.
+DEVELOPMENT_TEAM = ABCDE12345
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+OVERHEAD_APP_GROUP = ABCDE12345.com.asrayg.overhead

@@ -1,0 +1,15 @@
+// Shared build settings. Personal signing details go in Config/Local.xcconfig (git-ignored);
+// copy Config/Local.example.xcconfig to get started.
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1
+MACOSX_DEPLOYMENT_TARGET = 14.0
+SWIFT_VERSION = 5.0
+ARCHS = arm64 x86_64
+
+// Default: ad hoc signing, so the project builds without an Apple account.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+OVERHEAD_APP_GROUP = com.asrayg.overhead.shared
+
+#include? "Local.xcconfig"

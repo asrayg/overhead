@@ -1,0 +1,82 @@
+name: Overhead
+options:
+  bundleIdPrefix: com.asrayg
+  deploymentTarget: { macOS: "14.0" }
+  createIntermediateGroups: true
+configFiles: { Debug: Config/Base.xcconfig, Release: Config/Base.xcconfig }
+settings:
+  base:
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+    SWIFT_STRICT_CONCURRENCY: minimal
+targets:
+  Overhead:
+    type: application
+    platform: macOS
+    sources: [App, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.asrayg.overhead
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path/../Frameworks"
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Overhead
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.weather
+        NSHumanReadableCopyright: Made by Asray, for Anvay.
+        NSLocationUsageDescription: Overhead uses your location to find the aircraft flying above you.
+        NSLocationWhenInUseUsageDescription: Overhead uses your location to find the aircraft flying above you.
+        AppGroupIdentifier: $(OVERHEAD_APP_GROUP)
+    entitlements:
+      path: App/Overhead.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.personal-information.location: true
+        com.apple.security.application-groups: [$(OVERHEAD_APP_GROUP)]
+    dependencies: [{ target: OverheadWidget }]
+  OverheadWidget:
+    type: app-extension
+    platform: macOS
+    sources: [Widget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.asrayg.overhead.widget
+        ENABLE_HARDENED_RUNTIME: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Overhead
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        AppGroupIdentifier: $(OVERHEAD_APP_GROUP)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    entitlements:
+      path: Widget/OverheadWidget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.application-groups: [$(OVERHEAD_APP_GROUP)]
+  OverheadTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.asrayg.overhead.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Overhead:
+    build: { targets: { Overhead: all, OverheadTests: [test] } }
+    test: { targets: [OverheadTests] }
+  OverheadTests:
+    build: { targets: { OverheadTests: all } }
+    test: { targets: [OverheadTests] }
