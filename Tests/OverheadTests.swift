@@ -207,6 +207,8 @@ final class PresentationTests: XCTestCase {
         XCTAssertEqual(imperial.speed(a).joined, "345 mph")
         XCTAssertEqual(metric.speed(a).joined, "556 km/h")
         let aviation = FlightFormatter(units: .aviation)
+        var low = a; low.altitudeFeet = -225
+        XCTAssertEqual(aviation.altitude(low).joined, "0 ft")
         XCTAssertEqual(aviation.speed(a).joined, "300 kt"); XCTAssertEqual(aviation.distance(18_520).joined, "10.0 nm"); XCTAssertEqual(aviation.altitude(a).joined, "10,000 ft")
         XCTAssertEqual(imperial.heading(a).joined, "000° N")
         a.altitudeFeet = nil; a.groundSpeedKnots = nil; a.track = nil

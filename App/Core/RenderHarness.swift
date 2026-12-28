@@ -22,7 +22,7 @@ enum RenderHarness {
         // `--live` draws the real sky instead of the sample one.
         let live = CommandLine.arguments.contains("--live")
         store.current.demoMode = !live
-        store.current.manualPlace = DemoSky.fallbackPlace
+        store.current.manualPlace = live ? SavedPlace(name: "New York", coordinate: DemoSky.fallbackPlace.coordinate) : DemoSky.fallbackPlace
         store.current.powerSaving = .off
         store.current.switchInterval = .never
         let location = LocationService(), power = PowerMonitor(), visibility = WallpaperVisibility()

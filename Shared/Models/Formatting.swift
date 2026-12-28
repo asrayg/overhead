@@ -26,7 +26,8 @@ struct FlightFormatter {
 
     func altitude(_ a: Aircraft) -> Measure {
         if a.onGround { return Measure(value: "GROUND") }
-        guard let ft = a.altitudeFeet else { return .unavailable }
+        // Transponders send pressure altitude, which reads below zero near sea level when the pressure is high.
+        guard let ft = a.altitudeFeet.map({ max(0, $0) }) else { return .unavailable }
         return units != .metric
             ? Measure(value: number(Double(ft)), unit: "ft")
             : Measure(value: number((Double(ft) * Units.metresPerFoot / 10).rounded() * 10), unit: "m")
