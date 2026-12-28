@@ -6,6 +6,15 @@ Made for Anvay, from Asray.
 
 Requires macOS 14 or newer, on Apple Silicon or Intel. No accounts, keys, subscriptions or third-party packages.
 
+## What it does
+
+- **Click any aircraft** for its photo, verified route and arrival estimate, where to look in the sky, altitude and speed history, autopilot settings, wind and temperature outside, squawk, age and registration.
+- **Explore the map.** Drag, pinch or scroll anywhere in the world, colour aircraft by altitude, and click an airport for its runways, live weather and which runway the wind favours.
+- **Search** by flight, registration, airport, transponder address or squawk, and list military aircraft in the air now.
+- **Logbook** of every aircraft, type and airline that has passed over, with records.
+- **Alerts** for emergencies, military aircraft, types you haven't seen before, and aircraft you're watching.
+- **Units** in miles, kilometres, or the knots and nautical miles pilots use.
+
 ## Install
 
 1. Open `Overhead.dmg` and drag **Overhead** to **Applications**.
@@ -50,6 +59,10 @@ For Developer ID, set `CODE_SIGN_STYLE = Manual` and `CODE_SIGN_IDENTITY = Devel
 scripts/build.sh && NOTARY_PROFILE=overhead scripts/package.sh
 ```
 
+### App Store
+
+`scripts/appstore.sh` archives and signs for the Mac App Store, and `--upload` sends the build. It needs **Xcode 16 or newer**: older versions leave app groups out of Mac store profiles, and the export fails.
+
 ## Where the data comes from
 
 | Data | Provider | Limits and terms (checked December 2026) |
@@ -59,13 +72,20 @@ scripts/build.sh && NOTARY_PROFILE=overhead scripts/package.sh
 | Routes | [VRS standing data](https://github.com/vradarserver/standing-data), served by adsb.lol | CC0. Bursts are throttled, so lookups are spaced out and cached for a day. |
 | Airlines | VRS standing data, bundled | CC0 |
 | Airports | [OurAirports](https://ourairports.com/data/), bundled | Public domain |
+| Flight history | adsb.lol | Shares the 400/day allowance above. |
+| Photos | [airport-data.com](https://airport-data.com) | Shown with the photographer's name. |
+| Airport weather | [Aviation Weather Center](https://aviationweather.gov) | 100 requests/minute. US government. |
+| Runways | OurAirports, bundled | Public domain |
+| Aircraft types | VRS standing data, bundled | CC0 |
 | Maps | Apple MapKit | |
 
 adsb.lol is second because its keyless allowance would run out in under three hours at this refresh rate. Positions refresh every 18 seconds, or every 30 when saving power.
 
 **Routes are checked before they're shown.** ADS-B doesn't broadcast origin or destination, and callsign databases are sometimes wrong. A route appears only if the aircraft is near the path between the two airports and heading the right way. Otherwise the app says the route isn't available. Progress is calculated from the same verified route.
 
-**Privacy.** Your location is rounded to two decimal places, about a kilometre, before it's sent to a flight data provider. Apple's map and place-name services receive the location they need to work.
+**Owners.** Registered owners are shown only when they are organisations, never private people.
+
+**Privacy.** Your location is rounded to two decimal places, about a kilometre, before it's sent to a flight data provider. Opening a flight or airport sends its identifier to the photo, history or weather provider. The logbook stays on your Mac. Apple's map and place-name services receive the location they need to work.
 
 ## Things to know
 
@@ -73,6 +93,7 @@ adsb.lol is second because its keyless allowance would run out in under three ho
 - **Widgets.** macOS decides when widgets refresh, typically every 15 minutes or more. They show the time of their data and switch to "Last seen" when it is old. If the app isn't running, the widget fetches positions itself.
 - **Demonstration mode.** In Settings. Its aircraft and airlines are invented, and it's labelled everywhere it appears.
 - **The dedication.** Open About Overhead and click the icon.
+- **Arrival times** are estimates from distance and current speed, not airline schedules.
 - Not for navigation.
 
 ## Code map
@@ -86,12 +107,12 @@ Shared/            compiled into both the app and the widget
   Cache/           App Group snapshot for widgets
   Map/  Theme/  Widgets/
 App/
-  Core/            tracker, location, power, settings
+  Core/            tracker, location, power, settings, explorer, logbook, alerts
   Wallpaper/  MenuBar/  Main/  Onboarding/  Settings/
 Widget/            WidgetKit timeline
 Tests/             parsing (recorded responses), selection, routes, limits, units
 ```
 
-`Overhead --render <folder>` in a Debug build draws every screen to PNG with sample data. The app is sandboxed, so use a folder inside `~/Library/Containers/com.asrayg.overhead/Data/tmp`.
+`Overhead --render <folder>` in a Debug build draws every screen to PNG with sample data. Add `--live` for real traffic, `--store` for App Store sizes, or `--only main,detail` for some screens. The app is sandboxed, so use a folder inside `~/Library/Containers/com.asrayg.overhead/Data/tmp`.
 
 To refresh the bundled tables, run `scripts/make_reference_data.py`. To redraw the icon, run `scripts/make_icon.swift`.

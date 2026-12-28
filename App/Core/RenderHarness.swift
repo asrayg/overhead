@@ -38,7 +38,11 @@ enum RenderHarness {
             i + 1 < CommandLine.arguments.count ? CommandLine.arguments[i + 1].split(separator: ",").map(String.init) : nil
         }
 
-        func shoot<V: View>(_ name: String, _ size: CGSize, _ view: V, settle: Double = 4) async {
+        // `--store` draws full windows at the App Store's 1440 x 900 points.
+        let store1440 = CommandLine.arguments.contains("--store")
+
+        func shoot<V: View>(_ name: String, _ asked: CGSize, _ view: V, settle: Double = 4) async {
+            let size = store1440 && asked.width == 1180 ? CGSize(width: 1440, height: 900) : asked
             if let only, !only.contains(where: { name.hasPrefix($0) }) { return }
             // A real off-screen window, because map tasks and timelines need a live view hierarchy.
             let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: -20_000, y: -20_000), size: size), styleMask: .borderless, backing: .buffered, defer: false)

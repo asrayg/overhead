@@ -30,7 +30,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
-        LSApplicationCategoryType: public.app-category.weather
+        LSApplicationCategoryType: public.app-category.travel
+        ITSAppUsesNonExemptEncryption: false
         NSHumanReadableCopyright: Made by Asray, for Anvay.
         NSLocationUsageDescription: Overhead uses your location to find the aircraft flying above you.
         NSLocationWhenInUseUsageDescription: Overhead uses your location to find the aircraft flying above you.
