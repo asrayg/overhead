@@ -51,7 +51,7 @@ private extension Airport {
 
 /// How a flight should be named, derived from its callsign.
 struct FlightIdentity: Equatable {
-    /// "BA178" when the callsign clearly encodes a flight number, otherwise the raw callsign or registration.
+    /// "BA 178" when the callsign clearly encodes a flight number, otherwise the raw callsign or registration.
     var title: String
     var airline: String?
 
@@ -61,14 +61,14 @@ struct FlightIdentity: Equatable {
         let isAirlineStyle = prefix.count == 3 && prefix.allSatisfy { $0.isLetter }
             && suffix.first?.isNumber == true && callsign != a.registration
         guard isAirlineStyle, let line = reference.airlines[prefix] else {
-            title = !callsign.isEmpty ? callsign : a.registration ?? "Unidentified"
+            title = !callsign.isEmpty ? callsign : a.registration ?? "Unknown"
             airline = nil
             return
         }
         airline = line.name
         // "BAW4K" style callsigns are deliberately not the ticketed number, so don't pretend they are.
         if let iata = line.iata, suffix.allSatisfy(\.isNumber), let n = Int(suffix) {
-            title = "\(iata)\(n)"
+            title = "\(iata) \(n)"
         } else {
             title = callsign
         }

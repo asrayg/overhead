@@ -191,12 +191,12 @@ final class PresentationTests: XCTestCase {
             var a = plane("x", jfk); a.callsign = callsign; a.registration = reg
             return FlightIdentity(a)
         }
-        XCTAssertEqual(id("BAW178").title, "BA178")
+        XCTAssertEqual(id("BAW178").title, "BA 178")
         XCTAssertEqual(id("BAW178").airline, "British Airways")
         XCTAssertEqual(id("BAW4K").title, "BAW4K")          // not a ticketed number, so left alone
         XCTAssertEqual(id("N172SP", "N172SP").airline, nil)
         XCTAssertEqual(id(nil, "N172SP").title, "N172SP")
-        XCTAssertEqual(id(nil).title, "Unidentified")
+        XCTAssertEqual(id(nil).title, "Unknown")
     }
 
     func testUnitsAndMissingValues() {
