@@ -61,7 +61,7 @@ scripts/build.sh && NOTARY_PROFILE=overhead scripts/package.sh
 
 ### App Store
 
-`scripts/appstore.sh` archives and signs for the Mac App Store, and `--upload` sends the build. It needs **Xcode 16 or newer**: older versions leave app groups out of Mac store profiles, and the export fails.
+`scripts/appstore.sh` archives and signs for the Mac App Store, and `--upload` sends the build. It needs **Xcode 16 or newer**: older versions leave app groups out of Mac store profiles, and the export fails. On Xcode 15, run `scripts/appstore.sh --archive-only`, then `scripts/sign-appstore.sh`, and upload `build/Overhead.pkg` with `xcrun altool --upload-app`.
 
 ## Where the data comes from
 
