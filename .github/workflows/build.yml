@@ -13,17 +13,7 @@ jobs:
       - name: Launch the app and photograph it
         run: |
           xcodebuild build -project Overhead.xcodeproj -scheme Overhead -configuration Debug -destination 'platform=macOS' -derivedDataPath build/tests -quiet
-          app=build/tests/Build/Products/Debug/Overhead.app/Contents/MacOS/Overhead
-          mkdir -p shots
-          "$app" --render "$HOME/Library/Containers/com.asrayg.overhead/Data/tmp/shots" & render=$!
-          for _ in $(seq 90); do kill -0 $render 2>/dev/null || break; sleep 1; done
-          kill $render 2>/dev/null || true
-          cp "$HOME"/Library/Containers/com.asrayg.overhead/Data/tmp/shots/*.png shots/ || true
-          "$app" --demo-tour & live=$!
-          sleep 12
-          screencapture -x shots/live-desktop.png || true
-          kill -0 $live
-          kill $live
+          scripts/smoke.sh build/tests/Build/Products/Debug/Overhead.app shots
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screenshots, path: shots }
@@ -34,5 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: scripts/build.sh
       - run: scripts/package.sh
+      - name: Check nothing blocks notarization
+        run: "! codesign -d --entitlements - dist/Overhead.app 2>&1 | grep get-task-allow"
       - uses: actions/upload-artifact@v4
         with: { name: Overhead-dmg, path: dist/Overhead.dmg }

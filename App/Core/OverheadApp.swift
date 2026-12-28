@@ -21,6 +21,7 @@ final class AppModel: ObservableObject {
         if let i = CommandLine.arguments.firstIndex(of: "--demo-tour"), i > 0 {
             settings.current.onboarded = true
             settings.current.demoMode = true
+            settings.current.wallpaperEnabled = true
         }
         #endif
         tracker.start()
@@ -69,6 +70,12 @@ struct OverheadApp: App {
     @StateObject private var model = AppModel.shared
     @StateObject private var settings = AppModel.shared.settings
 
+    /// SwiftUI writes this binding back while updating the scene. Passing an unchanged value on to the store would
+    /// publish again, update the scene again, and hang the app (seen on macOS 15).
+    private var menuBarVisible: Binding<Bool> {
+        Binding(get: { settings.current.showInMenuBar }, set: { if $0 != settings.current.showInMenuBar { settings.current.showInMenuBar = $0 } })
+    }
+
     var body: some Scene {
         Window("Overhead", id: WindowID.main) {
             RootView().environmentObject(model.settings).environmentObject(model.tracker).environmentObject(model.location)
@@ -87,7 +94,7 @@ struct OverheadApp: App {
             .windowStyle(.hiddenTitleBar)
             .windowResizability(.contentSize)
 
-        MenuBarExtra(isInserted: $settings.current.showInMenuBar) {
+        MenuBarExtra(isInserted: menuBarVisible) {
             MenuBarPanel().environmentObject(model.settings).environmentObject(model.tracker).environmentObject(model.location)
                 .environmentObject(model.power)
         } label: {
